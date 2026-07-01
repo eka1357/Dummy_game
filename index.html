@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON BREACH // 3D Cyber-Arena FPS</title>
+    <meta name="description" content="A fast-paced 3D keyboard-controlled first-person shooter game set in a glowing neon grid arena. Built with Three.js.">
+    <!-- Google Fonts: Orbitron for Sci-Fi vibe, Inter for clean UI text -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.147.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.147.0/examples/jsm/"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Interactive HUD Overlay -->
+    <div id="hud" class="hidden">
+        <!-- Top Left: Minimap & Status -->
+        <div class="hud-panel top-left">
+            <div class="panel-header">RADAR SENSORS</div>
+            <div class="minimap-container">
+                <canvas id="minimap" width="120" height="120"></canvas>
+            </div>
+            <div id="radar-status">SCANNING...</div>
+        </div>
+
+        <!-- Top Center: Target Indicator -->
+        <div id="target-hud" class="hud-panel top-center hidden">
+            <div class="target-name">COMBAT DRONE DR-9</div>
+            <div class="progress-bar-container enemy-health">
+                <div id="enemy-health-bar" class="progress-fill fill-red" style="width: 100%;"></div>
+            </div>
+            <div class="target-distance">DIST: <span id="enemy-dist-val">--</span>m</div>
+        </div>
+
+        <!-- Top Right: Time and Stats -->
+        <div class="hud-panel top-right">
+            <div class="panel-header">MISSION ELAPSED</div>
+            <div id="timer-val">00:00.00</div>
+            <div class="stats-mini">
+                <span>DRONES DEFEATED: <span id="score-val" class="highlight-cyan">0</span></span>
+            </div>
+        </div>
+
+        <!-- Center Crosshair -->
+        <div id="crosshair">
+            <div class="crosshair-ring"></div>
+            <div class="crosshair-dot"></div>
+            <div class="crosshair-lines">
+                <span class="line horiz"></span>
+                <span class="line vert"></span>
+            </div>
+        </div>
+
+        <!-- Bottom Left: Vital stats (Health & Shield) -->
+        <div class="hud-panel bottom-left">
+            <div class="stat-group">
+                <div class="stat-label">HULL INTEGRITY <span id="health-pct" class="stat-value text-cyan">100%</span></div>
+                <div class="progress-bar-container">
+                    <div id="health-bar" class="progress-fill fill-cyan" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="stat-group">
+                <div class="stat-label">ENERGY SHIELD <span id="shield-pct" class="stat-value text-magenta">100%</span></div>
+                <div class="progress-bar-container">
+                    <div id="shield-bar" class="progress-fill fill-magenta" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Right: Weapon & Ammo status -->
+        <div class="hud-panel bottom-right">
+            <div class="weapon-name">PLASMA BLASTER MK-IV</div>
+            <div class="stat-group">
+                <div class="stat-label">WEAPON TEMP <span id="temp-pct" class="stat-value text-orange">0%</span></div>
+                <div class="progress-bar-container">
+                    <div id="temp-bar" class="progress-fill fill-orange" style="width: 0%;"></div>
+                </div>
+                <div id="overheat-alert" class="alert-text animate-pulse hidden">OVERHEAT LOCKOUT!</div>
+            </div>
+        </div>
+        
+        <!-- Screen flash elements for hits/damage -->
+        <div id="damage-flash" class="screen-flash red-flash"></div>
+        <div id="shield-flash" class="screen-flash blue-flash"></div>
+    </div>
+
+    <!-- UI Overlay Screens (Glassmorphic) -->
+    <div id="ui-container">
+        <!-- Start Menu -->
+        <div id="start-menu" class="ui-screen">
+            <div class="neon-title-container">
+                <h1 class="neon-title" data-text="NEON BREACH">NEON BREACH</h1>
+                <p class="neon-subtitle">CYBERNETIC GLADIATOR ARENA</p>
+            </div>
+            
+            <div class="menu-content glass-card">
+                <h3>TACTICAL DIRECTIVE</h3>
+                <p>An rogue defense drone has seized control of the Sector 9 grid. Infiltrate the neon arena, utilize your blaster, and eliminate the hostile threat before your hull is compromised.</p>
+                
+                <div class="instructions-section">
+                    <div class="control-key-map">
+                        <div class="key-card">
+                            <span class="key-icon">▲</span>
+                            <span class="key-icon">▼</span>
+                            <span class="key-label">MOVE FORWARD/BACK</span>
+                        </div>
+                        <div class="key-card">
+                            <span class="key-icon">◀</span>
+                            <span class="key-icon">▶</span>
+                            <span class="key-label">ROTATE CAMERA LEFT/RIGHT</span>
+                        </div>
+                        <div class="key-card wide">
+                            <span class="key-icon spacebar">SPACEBAR</span>
+                            <span class="key-label">FIRE PLASMA CANNON</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <button id="toggle-audio-btn" class="settings-btn glow-btn-secondary">
+                        <span class="icon">🔊</span> AUDIO: ENABLED
+                    </button>
+                </div>
+
+                <button id="start-btn" class="start-game-btn glow-btn">
+                    INITIALIZE NEURAL LINK
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="ui-screen hidden">
+            <div class="neon-title-container">
+                <h1 class="neon-title text-danger" data-text="LINK SEVERED">LINK SEVERED</h1>
+                <p class="neon-subtitle text-danger">HULL INTEGRITY COMPROMISED - MISSION FAILED</p>
+            </div>
+            
+            <div class="menu-content glass-card border-red">
+                <h3>TACTICAL PERFORMANCE REPORT</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-num text-cyan" id="stat-time">00:00</span>
+                        <span class="stat-desc">SURVIVAL TIME</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-magenta" id="stat-shots">0</span>
+                        <span class="stat-desc">SHOTS FIRED</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-orange" id="stat-accuracy">0%</span>
+                        <span class="stat-desc">BLASTER ACCURACY</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-red" id="stat-damage">0</span>
+                        <span class="stat-desc">DAMAGE INFLICTED</span>
+                    </div>
+                </div>
+                
+                <button id="retry-fail-btn" class="start-game-btn glow-btn-red">
+                    REBOOT LINK & RETRY
+                </button>
+            </div>
+        </div>
+
+        <!-- Victory Screen -->
+        <div id="victory-screen" class="ui-screen hidden">
+            <div class="neon-title-container">
+                <h1 class="neon-title text-success" data-text="THREAT NEUTRALIZED">THREAT NEUTRALIZED</h1>
+                <p class="neon-subtitle text-success">SECTOR 9 GRID RECOVERED - MISSION ACCOMPLISHED</p>
+            </div>
+            
+            <div class="menu-content glass-card border-green">
+                <h3>TACTICAL PERFORMANCE REPORT</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-num text-cyan" id="stat-vic-time">00:00</span>
+                        <span class="stat-desc">COMPLETION TIME</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-magenta" id="stat-vic-shots">0</span>
+                        <span class="stat-desc">SHOTS FIRED</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-orange" id="stat-vic-accuracy">0%</span>
+                        <span class="stat-desc">BLASTER ACCURACY</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-num text-green" id="stat-vic-health">0%</span>
+                        <span class="stat-desc">HULL INTEGRITY REMAINING</span>
+                    </div>
+                </div>
+                
+                <button id="retry-win-btn" class="start-game-btn glow-btn-green">
+                    ENTER NEXT SIMULATION
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
